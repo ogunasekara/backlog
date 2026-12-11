@@ -14,6 +14,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="system"
       className="toaster group"
+      // Clear of the bottom tab bar on phones.
+      mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

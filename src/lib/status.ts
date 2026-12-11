@@ -48,3 +48,15 @@ export function statusTransition(
 
   return { patch, needsBacklogPosition: next === 'backlog' }
 }
+
+/**
+ * The patch that puts back everything `patch` changed. A status change is undone exactly,
+ * including its backlog place and auto-filled dates, which a second `statusTransition`
+ * wouldn't do (it would send the entry to the bottom and keep the dates).
+ */
+export function undoPatch(entry: Entry, patch: EntryPatch): EntryPatch {
+  const keys = Object.keys(patch) as (keyof EntryPatch)[]
+  // Moving into the backlog gets its position at save time, so it isn't in the patch.
+  if ('status' in patch && !keys.includes('backlog_position')) keys.push('backlog_position')
+  return Object.fromEntries(keys.map((key) => [key, entry[key]]))
+}

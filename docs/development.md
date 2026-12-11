@@ -86,6 +86,14 @@ CI can't cover everything. Touch dragging, native Google sign-in and the install
 3. Add something you already have: it opens the existing entry.
 4. Create a custom item: it gets a generated cover placeholder.
 
+### Up next
+
+1. The top of the backlog leads, then In progress, then the rest numbered from 2. Switch type tabs: every section follows.
+2. Tap **Start**: the item moves to In progress and the next one takes its place. **Undo** puts it back on top with no start date.
+3. Log an episode, a page and a finished game from In progress, and undo each. The rows don't change order.
+4. On a phone, drag a backlog row by its handle. The entry at the top stays where it is.
+5. Scroll down, open an item and go back: the item opens at its top, and you return to where you were.
+
 ### Library and tracking
 
 1. Switch type tabs, filter by status and try each sort. Open an entry and go back: the tab, filter and sort are still set.
@@ -107,12 +115,12 @@ CI can't cover everything. Touch dragging, native Google sign-in and the install
 
 ### TV progress
 
-1. Add an ended show with at least two seasons. It reads "Not started", "Up next: S1 E1".
-2. Tap **Next episode** while it's in Backlog and choose **Keep as Backlog**. Tap again: no second prompt. Reopen it, tap **Next episode** and choose **Move to Watching**: the start date fills in.
-3. **Set position** to the last episode of season 1, then **Next episode**: it rolls over to S2 E1. An episode past the end of a season is refused.
-4. Set the position to one before the finale and tap **Next episode**: "That was the last episode" appears. **Mark completed** fills in the finish date.
+1. Add an ended show with at least two seasons. It reads "Not started" and offers **Watched episode 1**.
+2. Tap **Watched episode 1** while it's in Backlog and choose **Keep as Backlog**. Tap again: no second prompt. Reopen it, tap **Watched episode** and choose **Move to Watching**: the start date fills in.
+3. **Set position** to the last episode of season 1, then **Watched episode 1**: it rolls over to S2 E1. An episode past the end of a season is refused.
+4. Set the position to one before the finale and tap **Watched episode**: "That was the last episode" appears. **Mark completed** fills in the finish date.
 5. The show's library row shows its episode, for example "S2 E8".
-6. For a show that's still airing, set the position to the latest aired episode. **Next episode** goes away and the next air date shows (or "hasn't aired yet"), with no Completed prompt.
+6. For a show that's still airing, set the position to the latest aired episode. **Watched episode** goes away and the next air date shows (or "hasn't aired yet"), with no Completed prompt.
 
 ### Offline, install and settings
 

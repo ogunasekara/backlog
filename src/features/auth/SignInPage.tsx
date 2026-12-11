@@ -61,10 +61,10 @@ export function SignInPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
+    <main className="flex min-h-dvh items-center justify-center bg-brand p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle className="text-2xl">Backlog</CardTitle>
+          <CardTitle className="text-3xl font-extrabold tracking-tight">Backlog</CardTitle>
           <CardDescription>Sign in to track your movies, shows, books, and games.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

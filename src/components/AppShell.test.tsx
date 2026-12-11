@@ -22,7 +22,7 @@ describe('AppShell', () => {
     const navs = screen.getAllByRole('navigation', { name: 'Main' })
     expect(navs).toHaveLength(2)
     for (const nav of navs) {
-      for (const label of ['Library', 'Search', 'Settings']) {
+      for (const label of ['Up next', 'Library', 'Search', 'Settings']) {
         expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument()
       }
     }
@@ -33,6 +33,13 @@ describe('AppShell', () => {
     expect(screen.getByText('search content')).toBeInTheDocument()
     for (const link of screen.getAllByRole('link', { name: 'Search' })) {
       expect(link).toHaveAttribute('aria-current', 'page')
+    }
+  })
+
+  it('marks Up next current only on the home screen, not on every path under it', () => {
+    renderAt('/library')
+    for (const link of screen.getAllByRole('link', { name: 'Up next' })) {
+      expect(link).not.toHaveAttribute('aria-current')
     }
   })
 

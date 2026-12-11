@@ -66,9 +66,9 @@ export function SearchPage() {
   }
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Search</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Search</h1>
         <Button variant="outline" onClick={() => setCustomOpen(true)} disabled={!online}>
           <Plus className="size-4" aria-hidden />
           Custom item
@@ -170,7 +170,7 @@ function ResultCard({
       <CoverImage title={result.title} url={result.coverUrl} />
       <div className="flex flex-1 flex-col gap-1">
         <div className="flex items-start justify-between gap-2">
-          <p className="text-sm leading-snug font-medium">{result.title}</p>
+          <p className="leading-snug font-bold">{result.title}</p>
           <Badge variant="secondary" className="shrink-0">
             {MEDIA_TYPE_LABELS[result.type]}
           </Badge>

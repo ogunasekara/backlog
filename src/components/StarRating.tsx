@@ -10,10 +10,10 @@ const STAR_INDEXES = Array.from({ length: MAX_STARS }, (_, i) => i + 1)
 function StarGlyph({ fill, className }: { fill: 0 | 0.5 | 1; className?: string }) {
   return (
     <span className={cn('relative inline-block', className)} aria-hidden>
-      <Star className="size-full text-muted-foreground/40" />
+      <Star className="size-full fill-current opacity-20" />
       {fill > 0 && (
         <Star
-          className="absolute inset-0 size-full fill-amber-400 text-amber-400"
+          className="absolute inset-0 size-full fill-current"
           style={{ clipPath: `inset(0 ${100 - fill * 100}% 0 0)` }}
         />
       )}
@@ -92,7 +92,13 @@ export function StarRatingInput({ rating, onChange, disabled }: InputProps) {
         {rating === null ? 'Not rated' : current}
       </span>
       {rating !== null && (
-        <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3"
+          onClick={() => onChange(null)}
+        >
           Clear rating
         </Button>
       )}

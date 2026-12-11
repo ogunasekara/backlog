@@ -67,18 +67,26 @@ function open(entry: EntryWithMedia) {
   return user
 }
 
+/** "Watched episode N", for whichever episode is next. */
+const NEXT = /^Watched episode/
+
+function currentStatus() {
+  const status = screen.getByRole('group', { name: 'Status' })
+  return within(status).getByRole('button', { pressed: true })
+}
+
 const position = () => screen.getByTestId('tv-position')
 
 describe('TV progress', () => {
-  it('shows a new show as not started, with S1 E1 up next', async () => {
+  it('shows a new show as not started, with episode 1 up next', async () => {
     open(show({ status: 'in_progress' }, [3, 2]))
     expect(await screen.findByText('Not started')).toBeInTheDocument()
-    expect(screen.getByText(/Up next: S1 E1/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Watched episode 1' })).toBeInTheDocument()
   })
 
   it('steps through a multi-season show and ends with the Completed prompt', async () => {
     const user = open(show({ status: 'in_progress', started_on: '2026-10-01' }, [2, 1, 2]))
-    const next = await screen.findByRole('button', { name: 'Next episode' })
+    const next = await screen.findByRole('button', { name: NEXT })
 
     const seen: string[] = []
     for (let i = 0; i < 4; i++) {
@@ -101,17 +109,17 @@ describe('TV progress', () => {
     )
     expect(entriesApi.updateEntry).toHaveBeenCalledWith('show', { tv_season: 3, tv_episode: 2 })
     expect(screen.getByText(/You’ve watched every episode/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Next episode' })).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Completed')
+    expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument()
+    expect(currentStatus()).toHaveTextContent('Completed')
   })
 
   it('can decline the Completed prompt and accept it later', async () => {
     const user = open(show({ status: 'in_progress', tv_season: 2, tv_episode: 1 }, [3, 2]))
-    await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+    await user.click(await screen.findByRole('button', { name: NEXT }))
     await user.click(await screen.findByRole('button', { name: 'Not now' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Watching')
+    expect(currentStatus()).toHaveTextContent('Watching')
 
     await user.click(screen.getByRole('button', { name: 'Mark completed' }))
     expect(
@@ -121,7 +129,7 @@ describe('TV progress', () => {
 
   it('asks to move a backlog show to Watching on the first episode', async () => {
     const user = open(show({ status: 'backlog', backlog_position: 'a0' }, [3, 2]))
-    await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+    await user.click(await screen.findByRole('button', { name: NEXT }))
 
     expect(entriesApi.updateEntry).toHaveBeenCalledWith('show', { tv_season: 1, tv_episode: 1 })
     const dialog = await screen.findByRole('dialog', { name: 'Started watching?' })
@@ -138,14 +146,14 @@ describe('TV progress', () => {
 
   it("doesn't force the move, and doesn't ask again after you decline", async () => {
     const user = open(show({ status: 'backlog', backlog_position: 'a0' }, [3, 2]))
-    const next = await screen.findByRole('button', { name: 'Next episode' })
+    const next = await screen.findByRole('button', { name: NEXT })
     await user.click(next)
     await user.click(await screen.findByRole('button', { name: 'Keep as Backlog' }))
     await user.click(next)
 
     expect(position()).toHaveTextContent('S1 E2')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Backlog')
+    expect(currentStatus()).toHaveTextContent('Backlog')
     expect(entriesApi.updateEntry).not.toHaveBeenCalledWith(
       'show',
       expect.objectContaining({ status: expect.anything() }),
@@ -154,7 +162,7 @@ describe('TV progress', () => {
 
   it('a one-episode show from the backlog asks to complete, not to start', async () => {
     const user = open(show({ status: 'backlog', backlog_position: 'a0' }, [1]))
-    await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+    await user.click(await screen.findByRole('button', { name: NEXT }))
     expect(
       await screen.findByRole('dialog', { name: 'That was the last episode' }),
     ).toBeInTheDocument()
@@ -168,7 +176,8 @@ describe('TV progress', () => {
     open(show({ status: 'in_progress', tv_season: 2, tv_episode: 2 }, [3, 2]))
 
     // Finished as far as the old metadata knows; the refresh brings a new season.
-    expect(await screen.findByText(/Up next: S3 E1/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Season 3' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Watched episode 1' })).toBeInTheDocument()
     expect(searchApi.fetchMediaDetails).toHaveBeenCalledTimes(1)
     expect(searchApi.fetchMediaDetails).toHaveBeenCalledWith('tmdb', '1396', 'tv')
     expect(toasts.success).not.toHaveBeenCalled()
@@ -179,7 +188,7 @@ describe('TV progress', () => {
     open(show({ status: 'in_progress', tv_season: 1, tv_episode: 1 }, [3, 2]))
 
     await waitFor(() => expect(searchApi.fetchMediaDetails).toHaveBeenCalled())
-    expect(screen.getByText(/Up next: S1 E2/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Watched episode 2' })).toBeInTheDocument()
     expect(toasts.error).not.toHaveBeenCalled()
   })
 
@@ -201,20 +210,20 @@ describe('TV progress', () => {
       queryClient,
     })
 
-    expect(await screen.findByRole('button', { name: 'Next episode' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: NEXT })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Set position' })).toBeDisabled()
     expect(searchApi.fetchMediaDetails).not.toHaveBeenCalled()
 
     act(() => onlineManager.setOnline(true))
     await waitFor(() => expect(searchApi.fetchMediaDetails).toHaveBeenCalledTimes(1))
-    expect(screen.getByRole('button', { name: 'Next episode' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: NEXT })).toBeEnabled()
   })
 
   it('clamps a pointer that a smaller episode count left out of range', async () => {
     const user = open(show({ status: 'completed', tv_season: 1, tv_episode: 9 }, [3, 2]))
     expect(await screen.findByTestId('tv-position')).toHaveTextContent('S1 E3')
 
-    await user.click(screen.getByRole('button', { name: 'Next episode' }))
+    await user.click(screen.getByRole('button', { name: NEXT }))
     expect(entriesApi.updateEntry).toHaveBeenCalledWith('show', { tv_season: 2, tv_episode: 1 })
   })
 
@@ -264,7 +273,7 @@ describe('TV progress', () => {
         created_by: 'user-1',
       }),
     )
-    await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+    await user.click(await screen.findByRole('button', { name: NEXT }))
 
     expect(position()).toHaveTextContent('S2 E41')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -284,11 +293,11 @@ describe('TV progress', () => {
 
     it('steps through the aired episodes, then shows when the next one airs', async () => {
       const user = open(airing({ tv_season: 1, tv_episode: 1 }))
-      await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+      await user.click(await screen.findByRole('button', { name: NEXT }))
 
       expect(position()).toHaveTextContent('S1 E2')
       expect(screen.getByText(/S1 E3 airs Nov 5, 2026/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Next episode' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: NEXT })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Mark completed' })).not.toBeInTheDocument()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
@@ -296,7 +305,7 @@ describe('TV progress', () => {
     it('offers the scheduled episode once its air date arrives', async () => {
       vi.setSystemTime(new Date(2026, 10, 5, 9))
       open(airing({ tv_season: 1, tv_episode: 2 }))
-      expect(await screen.findByText(/Up next: S1 E3/)).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Watched episode 3' })).toBeInTheDocument()
     })
 
     it('a refresh that brings a newly aired episode makes it up next', async () => {
@@ -309,7 +318,7 @@ describe('TV progress', () => {
         },
       }))
       open(airing({ tv_season: 1, tv_episode: 2 }))
-      expect(await screen.findByText(/Up next: S1 E3/)).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Watched episode 3' })).toBeInTheDocument()
     })
 
     it('is caught up, with no Completed prompt, at the end of a season with more to come', async () => {
@@ -322,7 +331,7 @@ describe('TV progress', () => {
       const user = open(
         show({ status: 'in_progress', tv_season: 1, tv_episode: 2 }, null, { details: between }),
       )
-      await user.click(await screen.findByRole('button', { name: 'Next episode' }))
+      await user.click(await screen.findByRole('button', { name: NEXT }))
 
       expect(position()).toHaveTextContent('S1 E3')
       expect(screen.getByText(/You’re caught up/)).toBeInTheDocument()

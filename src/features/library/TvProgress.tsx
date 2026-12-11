@@ -13,17 +13,11 @@ import { Label } from '@/components/ui/label'
 import { statusLabel } from '@/lib/labels'
 import { useOnline } from '@/lib/online'
 import { localToday, type EntryPatch } from '@/lib/status'
-import {
-  clampPointer,
-  formatEpisode,
-  isValidPointer,
-  pointerOf,
-  tvShowOf,
-  upcoming,
-  type EpisodePointer,
-  type Upcoming,
-} from '@/lib/tv'
+import { formatEpisode, isFinale, isValidPointer, tvStateOf, type EpisodePointer } from '@/lib/tv'
 import type { EntryWithMedia } from '@/lib/types'
+import { EpisodeStrip } from './EpisodeStrip'
+import { FinalePrompt } from './FinalePrompt'
+import { upcomingText } from './tv-text'
 import { useChangeStatus, useRefreshMetadata } from './useEntryMutations'
 
 type Prompt = 'complete' | 'start' | null
@@ -33,39 +27,12 @@ type Props = {
   onSave: (patch: EntryPatch) => void
 }
 
-/** "Nov 5, 2026" for a plain `YYYY-MM-DD`, read as a local date. */
-function formatAirDate(date: string): string {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Date(year!, month! - 1, day!).toLocaleDateString(undefined, { dateStyle: 'medium' })
-}
-
-function upcomingText(next: Upcoming, started: boolean): string {
-  switch (next.kind) {
-    case 'next':
-      return `Up next: ${formatEpisode(next.episode)}`
-    case 'unaired':
-      return next.airDate
-        ? `${formatEpisode(next.episode)} airs ${formatAirDate(next.airDate)}`
-        : `${formatEpisode(next.episode)} hasn’t aired yet`
-    case 'caught_up':
-      return started ? 'You’re caught up' : 'No episodes have aired yet'
-    case 'finished':
-      return 'You’ve watched every episode'
-  }
-}
-
 export function TvProgress({ entry, onSave }: Props) {
   const { media } = entry
-  const show = tvShowOf(media)
-  const { counts } = show
   const today = localToday()
-  // A refresh can shrink a season under the pointer; show and step from the clamped
-  // position, and let the next save write it.
-  const pointer = clampPointer(pointerOf(entry), counts)
-  const next = upcoming(pointer, show, today)
+  const { show, pointer, next, started, season, left } = tvStateOf(entry, today)
+  const { counts } = show
   const upNext = next.kind === 'next' ? next.episode : null
-  const started = pointer.season > 1 || pointer.episode > 0
-  const seasonCount = counts?.[pointer.season - 1]
 
   const { changeStatus } = useChangeStatus()
   const [prompt, setPrompt] = useState<Prompt>(null)
@@ -75,11 +42,6 @@ export function TvProgress({ entry, onSave }: Props) {
 
   useRefreshOnOpen(entry)
 
-  /** The show has ended and this was its last episode. */
-  function isFinale(episode: EpisodePointer) {
-    return upcoming(episode, show, today).kind === 'finished'
-  }
-
   function moveTo(next: EpisodePointer) {
     onSave({ tv_season: next.season, tv_episode: next.episode })
   }
@@ -87,14 +49,14 @@ export function TvProgress({ entry, onSave }: Props) {
   function onNext() {
     if (!upNext) return
     moveTo(upNext)
-    if (isFinale(upNext) && entry.status !== 'completed') setPrompt('complete')
+    if (isFinale(upNext, show, today) && entry.status !== 'completed') setPrompt('complete')
     else if (entry.status !== 'in_progress' && !startDeclined) setPrompt('start')
   }
 
   function onSetPosition(position: EpisodePointer) {
     moveTo(position)
     setSettingPosition(false)
-    if (isFinale(position) && entry.status !== 'completed') {
+    if (isFinale(position, show, today) && entry.status !== 'completed') {
       setPrompt('complete')
     }
   }
@@ -105,60 +67,55 @@ export function TvProgress({ entry, onSave }: Props) {
   }
 
   return (
-    <fieldset className="flex flex-col gap-2 sm:col-span-2">
-      <legend className="mb-2 text-sm leading-none font-medium">Progress</legend>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="mr-auto flex flex-col gap-0.5">
-          <p className="text-lg font-medium tabular-nums" data-testid="tv-position">
-            {started ? formatEpisode(pointer) : 'Not started'}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {upcomingText(next, started)}
-            {started && seasonCount !== undefined
-              ? ` · ${pointer.episode} of ${seasonCount} in season ${pointer.season}`
-              : ''}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setSettingPosition(true)}>
-            Set position
-          </Button>
-          {upNext ? (
-            <Button size="sm" onClick={onNext}>
-              Next episode
-            </Button>
-          ) : (
-            next.kind === 'finished' &&
-            entry.status !== 'completed' && (
-              <Button size="sm" onClick={() => setPrompt('complete')}>
-                Mark completed
-              </Button>
-            )
-          )}
-        </div>
+    <section aria-labelledby="season-heading" className="flex flex-col gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="season-heading" className="text-xl font-extrabold tracking-tight md:text-2xl">
+          Season {season.number}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {season.total === null
+            ? `${season.watched} watched`
+            : `${season.watched} of ${season.total} watched`}
+        </p>
       </div>
-
-      <Dialog open={prompt === 'complete'} onOpenChange={(open) => !open && closePrompt()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>That was the last episode</DialogTitle>
-            <DialogDescription>Mark {media.title} as Completed?</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={closePrompt}>
-              Not now
-            </Button>
-            <Button
-              onClick={() => {
-                changeStatus(entry, 'completed')
-                setPrompt(null)
-              }}
-            >
+      {season.total !== null && season.total > 0 && (
+        <EpisodeStrip
+          watched={season.watched}
+          total={season.total}
+          available={upNext ? (left ?? 0) : 0}
+        />
+      )}
+      <p className="text-sm text-muted-foreground">
+        {started && 'Last watched '}
+        <span className="font-semibold text-foreground" data-testid="tv-position">
+          {started ? formatEpisode(pointer) : 'Not started'}
+        </span>
+        {next.kind !== 'next' && `. ${upcomingText(next, started)}`}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {upNext ? (
+          <Button size="lg" className="flex-1 md:flex-none" onClick={onNext}>
+            Watched episode {upNext.episode}
+          </Button>
+        ) : (
+          next.kind === 'finished' &&
+          entry.status !== 'completed' && (
+            <Button size="lg" className="flex-1 md:flex-none" onClick={() => setPrompt('complete')}>
               Mark completed
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          )
+        )}
+        <Button
+          variant="outline"
+          size="lg"
+          className="px-4 font-semibold"
+          onClick={() => setSettingPosition(true)}
+        >
+          Set position
+        </Button>
+      </div>
+
+      <FinalePrompt entry={entry} open={prompt === 'complete'} onClose={closePrompt} />
 
       <Dialog open={prompt === 'start'} onOpenChange={(open) => !open && closePrompt()}>
         <DialogContent>
@@ -197,7 +154,7 @@ export function TvProgress({ entry, onSave }: Props) {
           )}
         </DialogContent>
       </Dialog>
-    </fieldset>
+    </section>
   )
 }
 

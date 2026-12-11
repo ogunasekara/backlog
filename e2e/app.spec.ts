@@ -21,7 +21,7 @@ test('search and add', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Add' }).click()
   await expect(dialog).toBeHidden()
 
-  await page.getByRole('link', { name: 'Library' }).click()
+  await page.getByRole('link', { name: 'Library' }).first().click()
   await expect(page.getByRole('link', { name: /Arrival/ })).toBeVisible()
 })
 
@@ -60,6 +60,28 @@ test('reorder the backlog', async ({ page }) => {
   await expect.poll(order).toEqual(['Second', 'First', 'Third'])
 })
 
+test('start the top of the backlog from the home screen, and undo it', async ({ page }) => {
+  for (const [title, position] of [
+    ['First', 'a1'],
+    ['Second', 'a2'],
+  ] as const) {
+    await addEntry(await upsertCatalogMedia({ type: 'game', title }), {
+      backlog_position: position,
+    })
+  }
+
+  await page.goto('/')
+  const start = page.getByRole('button', { name: 'Start playing' })
+  await start.click()
+  const inProgress = page.getByRole('region', { name: 'In progress' })
+  await expect(inProgress.getByRole('link', { name: /First/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(inProgress).toBeHidden()
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Then' })).toContainText('Second')
+})
+
 test('mark TV progress through to completed', async ({ page }) => {
   await mockMetadataFunctions(page, [])
   const show = await upsertCatalogMedia({
@@ -72,19 +94,19 @@ test('mark TV progress through to completed', async ({ page }) => {
   await page.goto('/library')
   await page.getByRole('link', { name: /Two Seasons/ }).click()
 
-  await page.getByRole('button', { name: 'Next episode' }).click()
+  await page.getByRole('button', { name: /^Watched episode/ }).click()
   await page.getByRole('button', { name: 'Move to Watching' }).click()
   await expect(page.getByTestId('tv-position')).toHaveText('S1 E1')
-  await expect(page.getByLabel('Status')).toContainText('Watching')
+  await expect(page.getByRole('button', { name: 'Watching', pressed: true })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Next episode' }).click()
+  await page.getByRole('button', { name: /^Watched episode/ }).click()
   await expect(page.getByTestId('tv-position')).toHaveText('S2 E1')
   await page.getByRole('button', { name: 'Mark completed' }).click()
-  await expect(page.getByLabel('Status')).toContainText('Completed')
+  await expect(page.getByRole('button', { name: 'Completed', pressed: true })).toBeVisible()
 
   await page.reload()
   await expect(page.getByTestId('tv-position')).toHaveText('S2 E1')
-  await expect(page.getByLabel('Status')).toContainText('Completed')
+  await expect(page.getByRole('button', { name: 'Completed', pressed: true })).toBeVisible()
 })
 
 test('opens the saved library when the server is unreachable, read-only', async ({

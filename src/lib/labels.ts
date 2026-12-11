@@ -1,4 +1,4 @@
-import type { EntryStatus, MediaType, SearchScope } from '@/lib/types'
+import type { EntryStatus, Media, MediaType, SearchScope } from '@/lib/types'
 
 export const MEDIA_TYPE_LABELS: Record<MediaType, string> = {
   movie: 'Movie',
@@ -13,6 +13,11 @@ export const SCOPE_LABELS: Record<SearchScope, string> = {
   tv: 'TV',
   book: 'Books',
   game: 'Games',
+}
+
+/** "Book, 2014" */
+export function typeLine({ type, year }: Pick<Media, 'type' | 'year'>): string {
+  return [MEDIA_TYPE_LABELS[type], year].filter(Boolean).join(', ')
 }
 
 /** "In progress" reads differently per type; every other status is shared. */

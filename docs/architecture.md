@@ -145,7 +145,7 @@ type SearchResult = {
 
 `all` queries every source in parallel with a per-source timeout. Each source's failure, including a missing key, is reported in an `errors` array instead of failing the request.
 
-**`details`** takes `{ source, externalId }` (plus `type` for TMDB, whose movie and TV endpoints differ). It fetches the full record, normalizes it, upserts the `media` row and returns it. The app calls it when you add an item, when you tap **Refresh metadata**, and on each visit to an in-progress TV show, so season counts and air dates stay current.
+**`details`** takes `{ source, externalId }` (plus `type` for TMDB, whose movie and TV endpoints differ). It fetches the full record, normalizes it, upserts the `media` row and returns it. The app calls it when you add an item, when you tap **Refresh metadata**, on each visit to an in-progress TV show, and from Up next for a show with nothing left to watch (at most every 12 hours), so season counts and air dates stay current.
 
 **IGDB** authenticates through a Twitch client-credentials token, fetched lazily, held in memory, and refreshed on expiry or after a 401 or 403.
 
@@ -180,10 +180,10 @@ The backlog is one list across every type, ordered by `backlog_position`, a key 
 
 The pointer (`tv_season`, `tv_episode`) is the last episode watched, starting at S1E0 ("Not started"). The rules live in `src/lib/tv.ts`.
 
-- **Next episode** steps within a season, then rolls over to episode 1 of the next season, skipping seasons with no episodes.
+- **Watched episode N** steps within a season, then rolls over to episode 1 of the next season, skipping seasons with no episodes.
 - **Only aired episodes are offered.** At the latest aired episode, the button gives way to "S1 E4 airs Nov 12, 2026" (or "hasn't aired yet"), or "You're caught up" between seasons. A scheduled episode becomes available on its air date in local time.
 - **The Completed prompt** appears after the final episode, and only for a show that has `ended`.
-- **Starting a show:** pressing Next episode on a show that isn't Watching asks whether to move it to Watching. Declining holds for the rest of the visit.
+- **Starting a show:** pressing Watched episode on a show that isn't Watching asks whether to move it to Watching. Declining holds for the rest of the visit.
 - **Invalid pointers** (after a refresh shrinks a season, say) are clamped when read and never written back.
 - **Set position** can jump to any listed episode, including unaired ones. Custom shows have no counts, so they just count up.
 
@@ -193,10 +193,18 @@ Enter pages or percent. When the source gave a page count, each derives the othe
 
 ## Client
 
+### Screens
+
+- **Up next (`/`)** is the home screen: the top of the backlog with a Start button, what's in progress, then the rest of the backlog in order. Each in-progress item has a one-tap button (next episode, page, or done).
+- **Library (`/library`)** lists every status, with filters and sorts.
+- **The item screen (`/library/:entryId`)** holds the rating, status, progress, dates and notes.
+- The type tabs filter everything on Up next, including the top entry, so the Books tab leads with your top book.
+- One-tap changes (status, episode, page) show a toast with **Undo**, which restores the previous values exactly, including the backlog position and auto-filled dates.
+
 ### Reads
 
 - **The whole library is one TanStack query** (`entriesKey`: `entries` joined with `media`). Filtering and sorting happen on the client, and the entry screen reads from that cached list rather than running its own query, so optimistic updates have one cache to patch.
-- **Library views and search scope live in the URL** (`/library?type=tv&status=backlog`, `/search?type=game`), so going back restores them and tabs can link to search.
+- **Library views and search scope live in the URL** (`/?type=book`, `/library?type=tv&status=backlog`, `/search?type=game`), so going back restores them and tabs can link to search.
 - **Sorts:** Last updated (the default), Date added, Title and Rating. The Backlog status adds "Backlog order", which becomes the default and enables drag handles.
 
 ### Writes

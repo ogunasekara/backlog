@@ -1,11 +1,15 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import '@fontsource-variable/schibsted-grotesk';
 
 /* Light/dark follows the OS setting; there is no manual toggle. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -47,25 +51,28 @@
 }
 
 :root {
-  --radius: 0.625rem;
+  --radius: 0.75rem;
+  /* The same in light and dark. The app icon (public/icon.svg) has its own, lighter amber. */
+  --brand: #bd6c10;
+  --brand-foreground: #111113;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #18181b;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #18181b;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #e4e4e7;
+  --input: #a1a1aa;
+  --ring: #71717a;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -83,24 +90,24 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --background: #131316;
+    --foreground: #fafafa;
+    --card: #1c1c20;
+    --card-foreground: #fafafa;
+    --popover: #1c1c20;
+    --popover-foreground: #fafafa;
+    --primary: var(--brand);
+    --primary-foreground: var(--brand-foreground);
+    --secondary: #2a2a30;
+    --secondary-foreground: #fafafa;
+    --muted: #2a2a30;
+    --muted-foreground: #b4b4bd;
+    --accent: #2a2a30;
+    --accent-foreground: #fafafa;
     --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --border: #2f2f35;
+    --input: #70707b;
+    --ring: #a1a1aa;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -115,6 +122,22 @@
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.556 0 0);
   }
+}
+
+/*
+  The amber panel keeps its light-mode look in dark mode, so anything placed on it
+  (buttons, stars, muted text) reads the same tokens with values that suit amber.
+*/
+@utility brand-surface {
+  --foreground: var(--brand-foreground);
+  --muted-foreground: var(--brand-foreground);
+  --primary: var(--brand-foreground);
+  --primary-foreground: #ffffff;
+  --accent: rgb(24 24 27 / 12%);
+  --accent-foreground: var(--brand-foreground);
+  --ring: var(--brand-foreground);
+  background-color: var(--brand);
+  color: var(--brand-foreground);
 }
 
 @layer base {
