@@ -36,10 +36,15 @@ const INSTRUCTIONS =
 export function BacklogList({
   backlog: incoming,
   type,
+  skipFirst = false,
+  from,
 }: {
   /** The whole backlog, every type. */
   backlog: EntryWithMedia[]
   type: MediaType | null
+  /** Leaves out the first entry, which the Up next panel shows; numbering starts at 2. */
+  skipFirst?: boolean
+  from?: string
 }) {
   const { moveTo } = useMoveInBacklog()
 
@@ -61,7 +66,10 @@ export function BacklogList({
       )
       .sort(compareBacklog)
   })()
-  const entries = type ? backlog.filter((entry) => entry.media.type === type) : backlog
+  const ofType = type ? backlog.filter((entry) => entry.media.type === type) : backlog
+  // Entries left out keep their slots too, so a drag here can't displace the first one.
+  const skipped = skipFirst ? 1 : 0
+  const entries = ofType.slice(skipped)
 
   const sensors = useSensors(
     useSensor(MouseSensor),
@@ -74,7 +82,7 @@ export function BacklogList({
   const titleOf = (id: UniqueIdentifier) =>
     entries.find((entry) => entry.id === id)?.media.title ?? 'Item'
   const positionOf = (id: UniqueIdentifier) =>
-    `position ${ids.indexOf(String(id)) + 1} of ${ids.length}`
+    `position ${ids.indexOf(String(id)) + 1 + skipped} of ${ids.length + skipped}`
 
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${titleOf(active.id)} at ${positionOf(active.id)}.`,
@@ -106,17 +114,25 @@ export function BacklogList({
       accessibility={{ announcements, screenReaderInstructions: { draggable: INSTRUCTIONS } }}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="flex flex-col gap-3">
-          {entries.map((entry) => (
-            <SortableRow key={entry.id} entry={entry} />
+        <ol className="flex flex-col">
+          {entries.map((entry, i) => (
+            <SortableRow key={entry.id} entry={entry} position={i + 1 + skipped} from={from} />
           ))}
-        </ul>
+        </ol>
       </SortableContext>
     </DndContext>
   )
 }
 
-function SortableRow({ entry }: { entry: EntryWithMedia }) {
+function SortableRow({
+  entry,
+  position,
+  from,
+}: {
+  entry: EntryWithMedia
+  position: number
+  from?: string
+}) {
   const {
     attributes,
     listeners,
@@ -131,11 +147,12 @@ function SortableRow({ entry }: { entry: EntryWithMedia }) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('relative rounded-lg', isDragging && 'z-10 shadow-lg')}
+      className={cn('relative', isDragging && 'z-10 shadow-lg')}
     >
       <EntryRow
         entry={entry}
-        hideStatus
+        position={position}
+        from={from}
         handle={
           <button
             type="button"
@@ -143,7 +160,7 @@ function SortableRow({ entry }: { entry: EntryWithMedia }) {
             {...attributes}
             {...listeners}
             aria-label={`Reorder ${entry.media.title}`}
-            className="ml-1 flex h-12 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
+            className="-mr-2 flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
           >
             <GripVertical className="size-5" aria-hidden />
           </button>

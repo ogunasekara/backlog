@@ -31,7 +31,7 @@ Entries marked **Bug** describe something that broke and how it was fixed, and m
 - **Notes and progress save on blur, and dates once they're complete.** While a year is being typed it passes through values like 0002 and 0202, so years before 1900 count as unfinished and aren't saved.
 - **Completing doesn't fill in the start date.** The rule is to set `started_on` only if it was already set: never invent a start date.
 - **Changing status to Backlog puts the item at the bottom.** "Add to top" is offered only when adding, and Move to top and Move to bottom are on the entry screen.
-- **Library views and search scope live in the URL,** so the library tabs can link straight to `/search?type=game` and going back restores the view.
+- **Library views and search scope live in the URL,** so the type tabs can link straight to `/search?type=game` and going back restores the view.
 - **"Last updated" is the default sort,** except under the Backlog status, where "Backlog order" is the default so drag handles are available.
 - **Adding something you already have opens the existing entry.** A unique-violation error becomes a redirect, not an error message.
 
@@ -48,7 +48,7 @@ Entries marked **Bug** describe something that broke and how it was fixed, and m
 
 ## TV progress
 
-- **The pointer is the last episode watched.** "Next episode" means "I watched the next one", so the Completed prompt appears on reaching the finale, not one press later.
+- **The pointer is the last episode watched.** The "Watched episode N" button means "I watched the next one", so the Completed prompt appears on reaching the finale, not one press later.
 - **Only aired episodes are offered.** TMDB lists a whole season before it airs, so a show with 2 of 10 episodes aired offered all 10 and would have prompted Completed at episode 10. `details` now also saves the last aired episode, the next scheduled one and whether the show has ended. A scheduled episode is offered from its air date in local time, because the saved data is only as fresh as the last refresh.
 - **The Completed prompt needs an ended show.** At the end of what's listed for a show that's still going, it says "You're caught up". Completed is still available from the status menu.
 - **The start prompt covers any status but Watching,** not just Backlog, so resuming an On hold show or starting a new season of a Completed one asks the same way. It's always a prompt, never forced.
@@ -59,6 +59,17 @@ Entries marked **Bug** describe something that broke and how it was fixed, and m
 - **Shows saved before v0.6.0 count as fully aired and ended** until they're refreshed, which matches how they behaved before.
 - **Opening an in-progress show refreshes it on every visit,** quietly and without throttling. It's one TMDB call, and a failure keeps the cached counts.
 - **There's no "previous episode" button.** Set position fixes a mis-tap.
+
+## Design
+
+- **Up next is the home screen** because one backlog across every type, in your own order, is what the app is for. Library stays as the filterable list, and the only place for completed, paused and dropped items.
+- **Amber (`--brand`) is the one accent color.** It is darker than the app icon's, and text on it has to be near-black: white, or a softer brown for muted text, falls below 4.5:1. The `brand-surface` utility redefines the text, button and focus tokens on amber, so components placed on it look the same in dark mode. In dark mode amber is also the primary color.
+- **The In progress rows keep their order for the visit.** They open sorted by last updated, but logging an episode updates its entry, and re-sorting at once would put another row under the next tap.
+- **Undo writes the old values back** instead of making another status change, which would send the entry to the bottom of the backlog and keep the auto-filled dates. The toast waits for the save, so an undo can't overtake it.
+- **Up next refreshes shows with nothing left to watch.** Episodes can be logged there without opening the show, which was the only thing that refreshed it, so a new episode might never have appeared.
+- **The manifest `id` stays `/library`** although the app now starts at `/`. The id had defaulted to the old `start_url`, and changing it makes browsers treat an installed Backlog as a different app.
+- **Filtering on Up next replaces the whole query string.** Google sign-in returns to `/?code=…`, and the router still holds that used code after supabase-js removes it from the address bar.
+- **The font is bundled** (Schibsted Grotesk, through Fontsource) and precached, so it works offline and in the APK.
 
 ## Offline and caching
 

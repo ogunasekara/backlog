@@ -9,7 +9,8 @@ import {
 import { entriesKey } from '@/lib/api/keys'
 import { fetchMediaDetails } from '@/lib/api/search'
 import { compareBacklog, positionAt, reorderWithin, type PositionUpdate } from '@/lib/backlog'
-import { localToday, statusTransition, type EntryPatch } from '@/lib/status'
+import { statusLabel } from '@/lib/labels'
+import { localToday, statusTransition, undoPatch, type EntryPatch } from '@/lib/status'
 import type { EntryStatus, EntryWithMedia } from '@/lib/types'
 
 const updateKey = ['entries', 'update'] as const
@@ -68,17 +69,47 @@ export function useUpdateEntry() {
   })
 }
 
+/**
+ * An edit made with one tap, with an Undo on its toast. The toast waits for the save, so
+ * the undo can't overtake it; a failed save rolls back and reports itself.
+ */
+export function useUndoableUpdate() {
+  const { mutateAsync } = useUpdateEntry()
+
+  return function apply(
+    entry: EntryWithMedia,
+    patch: EntryPatch,
+    message: string,
+    needsBacklogPosition?: boolean,
+  ) {
+    const undo = undoPatch(entry, patch)
+    mutateAsync({ id: entry.id, patch, needsBacklogPosition }).then(
+      () =>
+        toast.success(message, {
+          // One toast per entry: after several quick taps, Undo takes back the last one.
+          id: `undo-${entry.id}`,
+          action: {
+            label: 'Undo',
+            onClick: () => void mutateAsync({ id: entry.id, patch: undo }).catch(() => {}),
+          },
+        }),
+      () => {},
+    )
+  }
+}
+
 /** Status changes carry the date and backlog side effects from `statusTransition`. */
 export function useChangeStatus() {
-  const update = useUpdateEntry()
+  const apply = useUndoableUpdate()
 
   function changeStatus(entry: EntryWithMedia, next: EntryStatus) {
     const { patch, needsBacklogPosition } = statusTransition(entry, next, localToday())
     if (Object.keys(patch).length === 0) return
-    update.mutate({ id: entry.id, patch, needsBacklogPosition })
+    const { title, type } = entry.media
+    apply(entry, patch, `${title} moved to ${statusLabel(next, type)}`, needsBacklogPosition)
   }
 
-  return { changeStatus, isPending: update.isPending }
+  return { changeStatus }
 }
 
 /**

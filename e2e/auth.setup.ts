@@ -13,6 +13,6 @@ setup('sign in with an emailed code', async ({ page }) => {
   await page.getByLabel('Code').fill(await readSignInCode(E2E_EMAIL, sentAt))
   await page.getByRole('button', { name: 'Sign in' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Up next' })).toBeVisible()
   await page.context().storageState({ path: 'e2e/.auth/user.json' })
 })

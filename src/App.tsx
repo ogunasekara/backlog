@@ -4,6 +4,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { SignInPage } from '@/features/auth/SignInPage'
 import { EntryPage } from '@/features/library/EntryPage'
 import { LibraryPage } from '@/features/library/LibraryPage'
+import { UpNextPage } from '@/features/library/UpNextPage'
 import { SearchPage } from '@/features/search/SearchPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
@@ -23,11 +24,12 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
+        <Route path="/" element={<UpNextPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/library/:entryId" element={<EntryPage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/library" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
   )

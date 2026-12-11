@@ -161,3 +161,55 @@ export function isValidPointer(pointer: EpisodePointer, counts: number[] | null)
 export function formatEpisode({ season, episode }: EpisodePointer): string {
   return `S${season} E${episode}`
 }
+
+/** Where someone is in a show, and the season the UI should draw. */
+export type TvState = {
+  show: TvShow
+  /** The last episode watched, clamped to the known seasons. */
+  pointer: EpisodePointer
+  next: Upcoming
+  started: boolean
+  /**
+   * The pointer's season, or the next one once that's finished and more can be watched:
+   * at S1's finale, what matters is S2 at zero. `total` is null for a custom show.
+   */
+  season: { number: number; watched: number; total: number | null }
+  /** Aired episodes of that season still to watch; null when the count is unknown. */
+  left: number | null
+}
+
+export function tvStateOf(
+  entry: Pick<Entry, 'tv_season' | 'tv_episode'> & { media: Pick<Media, 'details'> },
+  today: string,
+): TvState {
+  const show = tvShowOf(entry.media)
+  // A refresh can shrink a season under the pointer; show and step from the clamped
+  // position, and let the next save write it.
+  const pointer = clampPointer(pointerOf(entry), show.counts)
+  const next = upcoming(pointer, show, today)
+  const number = next.kind === 'next' ? next.episode.season : pointer.season
+  const watched = number === pointer.season ? pointer.episode : 0
+  const total = show.counts?.[number - 1] ?? null
+
+  let left: number | null = null
+  if (total !== null) {
+    left = 0
+    for (let episode = watched + 1; episode <= total; episode++) {
+      if (hasAired({ season: number, episode }, show, today)) left++
+    }
+  }
+
+  return {
+    show,
+    pointer,
+    next,
+    started: pointer.season > 1 || pointer.episode > 0,
+    season: { number, watched, total },
+    left,
+  }
+}
+
+/** The show has ended and this is its last episode. */
+export function isFinale(episode: EpisodePointer, show: TvShow, today: string): boolean {
+  return upcoming(episode, show, today).kind === 'finished'
+}

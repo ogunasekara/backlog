@@ -5,6 +5,7 @@ import {
   nextEpisode,
   seasonCountsOf,
   tvShowOf,
+  tvStateOf,
   upcoming,
   type EpisodePointer,
   type TvShow,
@@ -221,5 +222,34 @@ describe('upcoming', () => {
   it('counts up without limit for a custom show', () => {
     const custom = tvShowOf({ details: {} })
     expect(upcoming(at(3, 9), custom, TODAY)).toEqual({ kind: 'next', episode: at(3, 10) })
+  })
+})
+
+describe('tvStateOf', () => {
+  const at = (tv_season: number, tv_episode: number, details: Record<string, unknown>) =>
+    tvStateOf({ tv_season, tv_episode, media: { details } }, '2026-11-04')
+
+  it('shows the next season at zero once a season is finished', () => {
+    const state = at(1, 2, { season_episode_counts: [2, 3] })
+    expect(state.season).toEqual({ number: 2, watched: 0, total: 3 })
+    expect(state.left).toBe(3)
+    expect(state.pointer).toEqual({ season: 1, episode: 2 })
+  })
+
+  it('counts only aired episodes as left', () => {
+    const state = at(1, 1, {
+      season_episode_counts: [10],
+      last_aired: { season: 1, episode: 4 },
+      next_air: null,
+      ended: false,
+    })
+    expect(state.season).toEqual({ number: 1, watched: 1, total: 10 })
+    expect(state.left).toBe(3)
+  })
+
+  it('has no total or count for a custom show', () => {
+    const state = at(2, 40, {})
+    expect(state.season).toEqual({ number: 2, watched: 40, total: null })
+    expect(state.left).toBeNull()
   })
 })

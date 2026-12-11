@@ -38,7 +38,7 @@ export function SettingsPage() {
 
   return (
     <section className="flex max-w-2xl flex-col gap-8">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Settings</h1>
 
       <SettingsGroup title="Account">
         <p className="text-sm text-muted-foreground">
@@ -94,7 +94,7 @@ export function SettingsPage() {
 function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="text-lg font-medium">{title}</h2>
+      <h2 className="text-xl font-extrabold tracking-tight">{title}</h2>
       {children}
     </div>
   )

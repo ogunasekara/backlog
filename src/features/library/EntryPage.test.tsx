@@ -72,18 +72,21 @@ function open(entry: EntryWithMedia) {
 }
 
 async function chooseStatus(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(await screen.findByLabelText('Status'))
-  await user.click(await screen.findByRole('option', { name }))
+  const status = await screen.findByRole('group', { name: 'Status' })
+  await user.click(within(status).getByRole('button', { name }))
+}
+
+/** The status button that's pressed. */
+function currentStatus() {
+  const status = screen.getByRole('group', { name: 'Status' })
+  return within(status).getByRole('button', { pressed: true })
 }
 
 describe('EntryPage', () => {
   it('shows the item with per-type status labels', async () => {
-    const user = open(hobbit)
+    open(hobbit)
     expect(await screen.findByRole('heading', { name: 'The Hobbit' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Reading')
-
-    await user.click(screen.getByLabelText('Status'))
-    expect(await screen.findByRole('option', { name: 'Reading' })).toBeInTheDocument()
+    expect(currentStatus()).toHaveTextContent('Reading')
   })
 
   it('starting from the backlog clears the position and sets the start date', async () => {
@@ -118,7 +121,7 @@ describe('EntryPage', () => {
     const user = open(inception)
     await chooseStatus(user, 'Completed')
 
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Completed')
+    expect(currentStatus()).toHaveTextContent('Completed')
     expect(screen.getByLabelText('Finished')).toHaveValue(TODAY)
   })
 
@@ -128,8 +131,28 @@ describe('EntryPage', () => {
     await chooseStatus(user, 'Completed')
 
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('network down'))
-    expect(screen.getByLabelText('Status')).toHaveTextContent('Backlog')
+    expect(currentStatus()).toHaveTextContent('Backlog')
     expect(screen.getByLabelText('Finished')).toHaveValue('')
+  })
+
+  it('undoes a status change exactly, backlog place and dates included', async () => {
+    const user = open(inception)
+    await chooseStatus(user, 'Watching')
+
+    await waitFor(() =>
+      expect(toasts.success).toHaveBeenCalledWith('Inception moved to Watching', expect.anything()),
+    )
+    const { action } = toasts.success.mock.calls.at(-1)![1]
+    act(() => action.onClick())
+
+    await waitFor(() =>
+      expect(entriesApi.updateEntry).toHaveBeenLastCalledWith('inception', {
+        status: 'backlog',
+        backlog_position: 'a0',
+        started_on: null,
+      }),
+    )
+    await waitFor(() => expect(currentStatus()).toHaveTextContent('Backlog'))
   })
 
   it('rates with half stars and clears the rating', async () => {
@@ -303,7 +326,7 @@ describe('offline', () => {
 
     act(() => onlineManager.setOnline(false))
 
-    expect(screen.getByLabelText('Status')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Completed' })).toBeDisabled()
     for (const star of screen.getAllByRole('radio')) expect(star).toBeDisabled()
     expect(screen.getByLabelText('Started')).toBeDisabled()
     expect(screen.getByLabelText('Notes')).toBeDisabled()

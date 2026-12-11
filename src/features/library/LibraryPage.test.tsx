@@ -45,8 +45,7 @@ describe('LibraryPage', () => {
 
     expect(await screen.findByText('The Hobbit')).toBeInTheDocument()
     expect(rowTitles()).toEqual(['The Hobbit', 'Alien', 'Inception'])
-    expect(screen.getByText('Reading')).toBeInTheDocument()
-    expect(screen.getByText('40%', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Reading, 40%')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: '4.5 stars' })).toBeInTheDocument()
   })
 

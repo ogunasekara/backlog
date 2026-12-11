@@ -36,7 +36,10 @@ export default defineConfig({
         name: 'Backlog',
         short_name: 'Backlog',
         description: 'Track the movies, shows, books and games on your list.',
-        start_url: '/library',
+        start_url: '/',
+        // The id defaulted to the old start_url; changing it would make browsers treat an
+        // installed Backlog as a different app.
+        id: '/library',
         display: 'standalone',
         background_color: '#0a0a0a',
         theme_color: '#0a0a0a',
@@ -45,7 +48,7 @@ export default defineConfig({
         // The app shell: every built asset, with index.html for any route.
         // The plugin adds the manifest itself; listing it here too makes two entries
         // with different revisions, which fails the install and leaves the cache empty.
-        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: 'index.html',
       },
     }),

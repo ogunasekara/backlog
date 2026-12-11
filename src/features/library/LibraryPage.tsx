@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
+import { AddLink } from '@/components/AddLink'
+import { TypeTabs } from '@/components/TypeTabs'
 import { Button } from '@/components/ui/button'
 import { LoadError } from '@/components/LoadError'
 import { Label } from '@/components/ui/label'
@@ -12,11 +13,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { listEntries } from '@/lib/api/entries'
 import { entriesKey } from '@/lib/api/keys'
 import { compareBacklog } from '@/lib/backlog'
-import { SCOPE_LABELS, statusLabel } from '@/lib/labels'
+import { statusLabel } from '@/lib/labels'
 import { useOnline } from '@/lib/online'
 import { ENTRY_STATUSES, type SearchScope } from '@/lib/types'
 import { BacklogList } from './BacklogList'
@@ -30,7 +31,6 @@ import {
   type LibraryView,
 } from './filters'
 
-const TABS: SearchScope[] = ['all', 'movie', 'tv', 'book', 'game']
 const ALL_STATUSES = 'any'
 
 export function LibraryPage() {
@@ -59,40 +59,27 @@ export function LibraryPage() {
   const online = useOnline()
   const backlogOrder = view.status === 'backlog' && view.sort === 'position'
   const reorderable = backlogOrder && online
-  const backlog = reorderable
-    ? (entries.data ?? []).filter(({ status }) => status === 'backlog').sort(compareBacklog)
-    : []
+  const backlog = (entries.data ?? [])
+    .filter(({ status }) => status === 'backlog')
+    .sort(compareBacklog)
+  const ranks = new Map(backlog.map(({ id }, i) => [id, `${i + 1} of ${backlog.length}`]))
 
   return (
-    <section className="flex flex-col gap-6 pb-16">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Library</h1>
-        {/* Floats bottom right, above the tab bar on mobile, so it's always within reach.
-            The section's bottom padding keeps it off the last row. */}
-        <Button
-          asChild
-          className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 h-12 rounded-full shadow-lg has-[>svg]:px-5 md:right-8 md:bottom-8"
-        >
-          <Link to={searchLink}>
-            <Plus className="size-4" aria-hidden />
-            Add
-          </Link>
-        </Button>
+    <section className="flex max-w-5xl flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">Library</h1>
+        <AddLink type={view.type} />
       </div>
 
       <Tabs value={tab} onValueChange={(next) => setParam('type', next === 'all' ? null : next)}>
-        <TabsList className="w-full sm:w-fit">
-          {TABS.map((value) => (
-            <TabsTrigger key={value} value={value}>
-              {SCOPE_LABELS[value]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <TypeTabs />
 
-        <TabsContent value={tab} className="flex flex-col gap-4 pt-2">
-          <div className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
-            <div className="flex flex-col gap-2 sm:w-44">
-              <Label htmlFor="status-filter">Status</Label>
+        <TabsContent value={tab} className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <div className="sm:w-48">
+              <Label htmlFor="status-filter" className="sr-only">
+                Status
+              </Label>
               <Select
                 value={view.status ?? ALL_STATUSES}
                 onValueChange={(next) => setParam('status', next === ALL_STATUSES ? null : next)}
@@ -111,8 +98,10 @@ export function LibraryPage() {
               </Select>
             </div>
 
-            <div className="flex flex-col gap-2 sm:w-44">
-              <Label htmlFor="sort">Sort by</Label>
+            <div className="sm:w-48">
+              <Label htmlFor="sort" className="sr-only">
+                Sort by
+              </Label>
               <Select
                 value={view.sort}
                 onValueChange={(next) =>
@@ -168,20 +157,24 @@ export function LibraryPage() {
 
           {visible.length > 0 && reorderable && (
             <>
-              <p className="-mt-1 text-sm text-muted-foreground">Drag the handle to reorder.</p>
+              <p className="text-sm text-muted-foreground">Drag the handle to reorder.</p>
               <BacklogList backlog={backlog} type={view.type} />
             </>
           )}
 
           {visible.length > 0 && backlogOrder && !online && (
-            <p className="-mt-1 text-sm text-muted-foreground">Reordering needs a connection.</p>
+            <p className="text-sm text-muted-foreground">Reordering needs a connection.</p>
           )}
 
           {visible.length > 0 && !reorderable && (
-            <ul className="flex flex-col gap-3">
-              {visible.map((entry) => (
+            <ul className="flex flex-col">
+              {visible.map((entry, i) => (
                 <li key={entry.id}>
-                  <EntryRow entry={entry} />
+                  <EntryRow
+                    entry={entry}
+                    position={backlogOrder ? i + 1 : undefined}
+                    rank={ranks.get(entry.id)}
+                  />
                 </li>
               ))}
             </ul>
