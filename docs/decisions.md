@@ -58,7 +58,12 @@ Entries marked **Bug** describe something that broke and how it was fixed, and m
 - **Set position can go past the aired episodes,** up to what TMDB lists. The viewer may know better than the metadata.
 - **Shows saved before v0.6.0 count as fully aired and ended** until they're refreshed, which matches how they behaved before.
 - **Opening an in-progress show refreshes it on every visit,** quietly and without throttling. It's one TMDB call, and a failure keeps the cached counts.
-- **There's no "previous episode" button.** Set position fixes a mis-tap.
+- **There's no "previous episode" button.** The episode list's **Make this my last watched** and **Mark as not watched** cover it, and Undo fixes a mis-tap.
+- **Episode names and summaries aren't stored in `media`.** `media` is a shared catalog, so it can't hold one viewer's "current season", and every season of a long show would be tens of kilobytes in the library query and its offline cache. The `episodes` function fetches one season at a time instead, and the result isn't persisted.
+- **The saved counts decide which episodes the list shows,** not the fetched listing. The two can disagree between refreshes, and the strip, the pointer rules and the Completed prompt all work from the counts.
+- **A tap on an episode only opens it.** A tap that moved the pointer would make scrolling past the list risky; the change is behind a button in the opened row, with Undo after it.
+- **Summaries past the pointer are blurred until tapped,** and hidden from screen readers while blurred, or a screen reader would read the spoiler aloud. Watched episodes' summaries aren't blurred.
+- **Set position stays next to the list,** because the list offers only aired episodes and Set position can go past them.
 
 ## Design
 
@@ -101,7 +106,7 @@ Entries marked **Bug** describe something that broke and how it was fixed, and m
 - **ESLint, not oxlint.** The current Vite template ships oxlint, which was swapped for ESLint.
 - **TypeScript stays on 6.x** until `typescript-eslint` supports 7.
 - **Unit tests never read developer env files.** A test once loaded the real Supabase client, whose env check throws without `.env.local`, so the suite passed locally and failed in CI. `vite.config.ts` now pins dummy `VITE_SUPABASE_*` values.
-- **E2E tests stub `search` and `details`** (CI has no API keys) and run in desktop Chrome, because dnd-kit's keyboard reordering doesn't move under mobile emulation and touch dragging is checked on a phone anyway.
+- **E2E tests stub `search`, `details` and `episodes`** (CI has no API keys) and run in desktop Chrome, because dnd-kit's keyboard reordering doesn't move under mobile emulation and touch dragging is checked on a phone anyway.
 - **E2E tests run only on pushes to `main`,** not on pull requests, because they're slow.
 - **CI reserves Supabase's ports (54320–54329).** They sit in Linux's ephemeral range, so an outbound connection could take one first and make the local stack fail to bind.
 - **There's no Android build in `ci.yml`.** A Gradle build adds minutes to every PR, and the release workflow's dry run covers native changes.

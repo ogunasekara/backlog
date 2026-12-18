@@ -109,6 +109,34 @@ test('mark TV progress through to completed', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Completed', pressed: true })).toBeVisible()
 })
 
+test('pick an episode from the list, with spoilers hidden, and undo it', async ({ page }) => {
+  await mockMetadataFunctions(page, [])
+  const show = await upsertCatalogMedia({
+    type: 'tv',
+    title: 'Three Parts',
+    details: { season_episode_counts: [3] },
+  })
+  await addEntry(show)
+
+  await page.goto('/library')
+  await page.getByRole('link', { name: /Three Parts/ }).click()
+
+  await expect(page.getByRole('heading', { name: 'Part 1.1' })).toBeVisible()
+  await page.getByRole('button', { name: 'Show summary' }).click()
+  await expect(page.getByText('Summary 1.1.')).toBeVisible()
+
+  await page.getByRole('button', { name: /Part 1\.3/ }).click()
+  await expect(page.getByText('Also marks S1 E1 to S1 E2 as watched.')).toBeVisible()
+  await page.getByRole('button', { name: 'Mark watched up to here' }).click()
+  await expect(page.getByTestId('tv-position')).toHaveText('S1 E3')
+  await page.getByRole('button', { name: 'Not now' }).click()
+
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByTestId('tv-position')).toHaveText('Not started')
+  await page.reload()
+  await expect(page.getByTestId('tv-position')).toHaveText('Not started')
+})
+
 test('opens the saved library when the server is unreachable, read-only', async ({
   page,
   context,

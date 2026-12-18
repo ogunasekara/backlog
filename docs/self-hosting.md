@@ -46,7 +46,7 @@ Before you build an APK, change the Android package ID (see [step 7](#7-android-
 
 ## 3. Metadata API keys and edge functions
 
-Search and details pages go through two edge functions, and the API keys stay on Supabase, never in the app.
+Search, details pages and episode lists go through three edge functions, and the API keys stay on Supabase, never in the app.
 
 | Secret                                      | Where to get it                                                                                                  |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
