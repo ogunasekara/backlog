@@ -8,6 +8,7 @@ import tmdbMovieSearch from './__fixtures__/tmdb-search-movie.json'
 import tmdbTvSearch from './__fixtures__/tmdb-search-tv.json'
 import tmdbTvDetail from './__fixtures__/tmdb-tv-detail.json'
 import tmdbTvDetailAiring from './__fixtures__/tmdb-tv-detail-airing.json'
+import tmdbTvSeason from './__fixtures__/tmdb-tv-season.json'
 import * as books from './google-books.ts'
 import { fetchJson, HttpError, toBlurb, yearFrom } from './http.ts'
 import * as igdb from './igdb.ts'
@@ -147,6 +148,45 @@ describe('TMDB TV', () => {
         { season_number: 1, episode_count: 10 },
       ]),
     ).toEqual([10, 0, 8])
+  })
+})
+
+describe('TMDB TV seasons', () => {
+  it('normalizes a season, dropping placeholder names and malformed episodes', () => {
+    expect(tmdb.normalizeTvSeason(tmdbTvSeason, 1)).toEqual({
+      season: 1,
+      episodes: [
+        {
+          episode: 1,
+          name: 'Pilot',
+          overview: expect.stringMatching(/^When an unassuming .* former student\.$/),
+          air_date: '2008-01-20',
+          runtime_minutes: 59,
+        },
+        {
+          episode: 2,
+          name: "Cat's in the Bag...",
+          overview: 'Walt and Jesse attempt to tie up loose ends.',
+          air_date: '2008-01-27',
+          runtime_minutes: 49,
+        },
+        { episode: 3, name: null, overview: null, air_date: null, runtime_minutes: null },
+      ],
+    })
+  })
+
+  it('sorts episodes by number and handles a season with none listed', () => {
+    const season = tmdb.normalizeTvSeason(
+      {
+        episodes: [
+          { episode_number: 2, name: 'B' },
+          { episode_number: 1, name: 'A' },
+        ],
+      },
+      3,
+    )
+    expect(season.episodes.map((e) => e.name)).toEqual(['A', 'B'])
+    expect(tmdb.normalizeTvSeason({}, 2)).toEqual({ season: 2, episodes: [] })
   })
 })
 

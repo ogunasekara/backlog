@@ -354,3 +354,143 @@ describe('TV progress', () => {
     })
   })
 })
+
+describe('episode list', () => {
+  const name = (season: number, episode: number) => `Chapter ${season}.${episode}`
+  const summary = (season: number, episode: number) => `What happens in ${season}.${episode}.`
+
+  beforeEach(() => {
+    vi.mocked(searchApi.fetchSeasonEpisodes).mockImplementation(async (_id, season) => ({
+      season,
+      episodes: [1, 2, 3, 4, 5].map((episode) => ({
+        episode,
+        name: name(season, episode),
+        overview: summary(season, episode),
+        air_date: '2020-01-01',
+        runtime_minutes: 45,
+      })),
+    }))
+  })
+
+  const row = (title: string) => screen.getByRole('button', { name: new RegExp(title) })
+  const panel = (title: string) => {
+    const item = row(title).closest('li')!
+    return within(item)
+  }
+
+  it('names the next episode and blurs its summary until revealed', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 1 }, [5, 3]))
+    expect(await screen.findByRole('heading', { name: name(1, 2) })).toBeInTheDocument()
+
+    const hidden = screen.getByText(summary(1, 2))
+    expect(hidden).toHaveAttribute('aria-hidden', 'true')
+    await user.click(screen.getByRole('button', { name: 'Show summary' }))
+    expect(screen.getByText(summary(1, 2))).not.toHaveAttribute('aria-hidden')
+  })
+
+  it('shows watched summaries as they are, and blurs later ones', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 2 }, [5, 3]))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(1, 1)) }))
+    expect(panel(name(1, 1)).getByText(summary(1, 1))).not.toHaveAttribute('aria-hidden')
+
+    await user.click(row(name(1, 5)))
+    expect(panel(name(1, 5)).getByText(summary(1, 5))).toHaveAttribute('aria-hidden', 'true')
+    expect(panel(name(1, 5)).getByRole('button', { name: 'Show summary' })).toBeInTheDocument()
+  })
+
+  it('opening a row changes nothing until its button is pressed', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 3 }, [5, 3]))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(1, 1)) }))
+    expect(entriesApi.updateEntry).not.toHaveBeenCalled()
+
+    expect(panel(name(1, 1)).getByText('S1 E2 to S1 E3 go back to unwatched.')).toBeInTheDocument()
+    await user.click(panel(name(1, 1)).getByRole('button', { name: 'Make this my last watched' }))
+    expect(entriesApi.updateEntry).toHaveBeenCalledWith('show', { tv_season: 1, tv_episode: 1 })
+    expect(position()).toHaveTextContent('S1 E1')
+  })
+
+  it('undoes a change from the toast', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 3 }, [5, 3]))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(1, 3)) }))
+    await user.click(panel(name(1, 3)).getByRole('button', { name: 'Mark as not watched' }))
+    expect(position()).toHaveTextContent('S1 E2')
+
+    const [message, options] = toasts.success.mock.lastCall!
+    expect(message).toBe('Marked S1 E3 not watched')
+    act(() => options.action.onClick())
+    await waitFor(() => expect(position()).toHaveTextContent('S1 E3'))
+  })
+
+  it('marks every episode up to a later one, asking to start a backlog show', async () => {
+    const user = open(show({ status: 'backlog', tv_season: 1, tv_episode: 0 }, [5, 3]))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(1, 4)) }))
+    expect(panel(name(1, 4)).getByText('Also marks S1 E1 to S1 E3 as watched.')).toBeInTheDocument()
+    await user.click(panel(name(1, 4)).getByRole('button', { name: 'Mark watched up to here' }))
+
+    expect(entriesApi.updateEntry).toHaveBeenCalledWith('show', { tv_season: 1, tv_episode: 4 })
+    expect(await screen.findByRole('dialog', { name: 'Started watching?' })).toBeInTheDocument()
+  })
+
+  it('offers to complete when the list reaches the finale', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 2, tv_episode: 1 }, [5, 3]))
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(2, 3)) }))
+    await user.click(panel(name(2, 3)).getByRole('button', { name: 'Mark watched up to here' }))
+    expect(
+      await screen.findByRole('dialog', { name: 'That was the last episode' }),
+    ).toBeInTheDocument()
+  })
+
+  it('offers no button for an episode that has not aired', async () => {
+    const details = {
+      season_episode_counts: [5],
+      last_aired: { season: 1, episode: 2 },
+      next_air: { season: 1, episode: 3, air_date: '2026-11-05' },
+      ended: false,
+    }
+    const user = open(
+      show({ status: 'in_progress', tv_season: 1, tv_episode: 2 }, null, { details }),
+    )
+    await user.click(await screen.findByRole('button', { name: new RegExp(name(1, 4)) }))
+    expect(panel(name(1, 4)).queryByRole('button', { name: /watch/i })).not.toBeInTheDocument()
+    expect(row(name(1, 4))).toHaveTextContent('Airs')
+  })
+
+  it('folds a season’s watched episodes into one row', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 4 }, [5, 3]))
+    const fold = await screen.findByRole('button', { name: '4 watched' })
+    expect(screen.queryByRole('button', { name: new RegExp(name(1, 1)) })).not.toBeInTheDocument()
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await user.click(fold)
+    expect(row(name(1, 1))).toBeInTheDocument()
+
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    await user.click(fold)
+    expect(screen.queryByRole('button', { name: new RegExp(name(1, 1)) })).not.toBeInTheDocument()
+  })
+
+  it('switches seasons, fetching each one', async () => {
+    const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 1 }, [5, 3]))
+    await screen.findByRole('heading', { name: name(1, 2) })
+    expect(screen.getByRole('button', { name: 'Previous season' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Next season' }))
+    expect(screen.getByRole('heading', { name: 'Season 2' })).toBeInTheDocument()
+    expect(screen.getByText('0 of 3 watched')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: new RegExp(name(2, 3)) })).toBeInTheDocument()
+    expect(searchApi.fetchSeasonEpisodes).toHaveBeenCalledWith('1396', 2)
+  })
+
+  it('lists numbers alone when the names fail to load', async () => {
+    vi.mocked(searchApi.fetchSeasonEpisodes).mockRejectedValue(new Error('offline'))
+    open(show({ status: 'in_progress' }, [2]))
+    expect(await screen.findByRole('button', { name: /Episode 2/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Watched episode 1' })).toBeInTheDocument()
+  })
+
+  it('has no list for a custom show', async () => {
+    open(show({ status: 'in_progress' }, null, { source: 'custom', external_id: null }))
+    await screen.findByText('Not started')
+    expect(screen.queryByRole('heading', { name: 'Episodes' })).not.toBeInTheDocument()
+    expect(searchApi.fetchSeasonEpisodes).not.toHaveBeenCalled()
+  })
+})

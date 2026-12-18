@@ -1,4 +1,4 @@
-import type { Entry, Media } from '@/lib/types'
+import type { Entry, Media, TvSeasonEpisode } from '@/lib/types'
 
 /**
  * The last episode watched. Episode 0 means nothing from that season yet, so a new
@@ -212,4 +212,107 @@ export function tvStateOf(
 /** The show has ended and this is its last episode. */
 export function isFinale(episode: EpisodePointer, show: TvShow, today: string): boolean {
   return upcoming(episode, show, today).kind === 'finished'
+}
+
+/** The seasons that have episodes, in order. Empty when the counts are unknown. */
+export function seasonsOf(counts: number[] | null): number[] {
+  if (!counts) return []
+  return counts.flatMap((count, i) => (count > 0 ? [i + 1] : []))
+}
+
+/**
+ * How many episodes come up to and including this one, across seasons. S2E0 and the
+ * last episode of S1 share an index: both mean "S1 finished, nothing of S2 yet".
+ */
+function indexOf({ season, episode }: EpisodePointer, counts: number[]): number {
+  let index = episode
+  for (let s = 1; s < season; s++) index += counts[s - 1] ?? 0
+  return index
+}
+
+/** The episode at an index from `indexOf`. Only call with 1 up to the total. */
+function episodeAt(index: number, counts: number[]): EpisodePointer {
+  let left = index
+  for (let s = 1; s <= counts.length; s++) {
+    const count = counts[s - 1]!
+    if (left <= count) return { season: s, episode: left }
+    left -= count
+  }
+  throw new RangeError(`No episode at index ${index}`)
+}
+
+/** Episodes from `first` to `last`, inclusive, in viewing order. */
+export type EpisodeRange = { first: EpisodePointer; last: EpisodePointer; count: number }
+
+function rangeOf(from: number, to: number, counts: number[]): EpisodeRange {
+  return { first: episodeAt(from, counts), last: episodeAt(to, counts), count: to - from + 1 }
+}
+
+/**
+ * What choosing an episode in the list does to the pointer. `to` is the new pointer.
+ * - `rewind`: an earlier episode becomes the last watched; `unwatched` are the ones after it.
+ * - `unwatch`: the last watched episode is marked not watched.
+ * - `watch`: the next episode, as the main button.
+ * - `watch_through`: a later episode, which also marks `skipped` as watched.
+ * Null for an episode that hasn't aired (or isn't listed), and for a custom show.
+ */
+export type EpisodeAction =
+  | { kind: 'rewind'; to: EpisodePointer; unwatched: EpisodeRange }
+  | { kind: 'unwatch'; to: EpisodePointer }
+  | { kind: 'watch'; to: EpisodePointer }
+  | { kind: 'watch_through'; to: EpisodePointer; skipped: EpisodeRange }
+
+/** `pointer` must already be clamped, as `tvStateOf` gives it. */
+export function episodeAction(
+  target: EpisodePointer,
+  pointer: EpisodePointer,
+  show: TvShow,
+  today: string,
+): EpisodeAction | null {
+  const { counts } = show
+  if (!counts || !isValidPointer(target, counts) || target.episode < 1) return null
+  if (!hasAired(target, show, today)) return null
+
+  const t = indexOf(target, counts)
+  const p = indexOf(pointer, counts)
+  if (t < p) return { kind: 'rewind', to: target, unwatched: rangeOf(t + 1, p, counts) }
+  if (t === p)
+    return { kind: 'unwatch', to: { season: target.season, episode: target.episode - 1 } }
+  if (t === p + 1) return { kind: 'watch', to: target }
+  return { kind: 'watch_through', to: target, skipped: rangeOf(p + 1, t - 1, counts) }
+}
+
+/** Whether an episode is watched, given the pointer. Needs known counts. */
+export function isWatched(
+  target: EpisodePointer,
+  pointer: EpisodePointer,
+  counts: number[],
+): boolean {
+  return indexOf(target, counts) <= indexOf(pointer, counts)
+}
+
+/**
+ * A season's episodes for the list: one per episode the library's counts know of, with
+ * the name and summary from the fetched listing where it has them. The counts decide
+ * which episodes exist, so the list agrees with the strip and the pointer rules even
+ * when the listing is fresher or staler than the saved metadata.
+ */
+export function seasonEpisodes(
+  season: number,
+  counts: number[] | null,
+  listing: TvSeasonEpisode[] | undefined,
+): TvSeasonEpisode[] {
+  const total = counts?.[season - 1] ?? 0
+  const byNumber = new Map(listing?.map((episode) => [episode.episode, episode]))
+  return Array.from(
+    { length: total },
+    (_, i) =>
+      byNumber.get(i + 1) ?? {
+        episode: i + 1,
+        name: null,
+        overview: null,
+        air_date: null,
+        runtime_minutes: null,
+      },
+  )
 }

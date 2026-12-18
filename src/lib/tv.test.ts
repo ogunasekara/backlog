@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampPointer,
+  episodeAction,
   isValidPointer,
+  isWatched,
   nextEpisode,
   seasonCountsOf,
+  seasonEpisodes,
+  seasonsOf,
   tvShowOf,
   tvStateOf,
   upcoming,
@@ -251,5 +255,105 @@ describe('tvStateOf', () => {
     const state = at(2, 40, {})
     expect(state.season).toEqual({ number: 2, watched: 40, total: null })
     expect(state.left).toBeNull()
+  })
+})
+
+describe('seasonsOf', () => {
+  it('lists seasons that have episodes, keeping their numbers', () => {
+    expect(seasonsOf([3, 0, 5, 0])).toEqual([1, 3])
+    expect(seasonsOf(null)).toEqual([])
+  })
+})
+
+describe('episodeAction', () => {
+  const TODAY = '2026-11-04'
+  // S1 has 3 episodes, S2 has 4 with 2 aired and the third due tomorrow.
+  const show: TvShow = {
+    counts: [3, 4],
+    lastAired: at(2, 2),
+    nextAir: { ...at(2, 3), airDate: '2026-11-05' },
+    ended: false,
+  }
+  const act = (target: EpisodePointer, pointer: EpisodePointer, today = TODAY) =>
+    episodeAction(target, pointer, show, today)
+
+  it('rewinds to an earlier episode, listing the ones that go back to unwatched', () => {
+    expect(act(at(2, 1), at(2, 2))).toEqual({
+      kind: 'rewind',
+      to: at(2, 1),
+      unwatched: { first: at(2, 2), last: at(2, 2), count: 1 },
+    })
+    expect(act(at(1, 2), at(2, 1))).toEqual({
+      kind: 'rewind',
+      to: at(1, 2),
+      unwatched: { first: at(1, 3), last: at(2, 1), count: 2 },
+    })
+  })
+
+  it('marks the last watched episode as not watched', () => {
+    expect(act(at(2, 2), at(2, 2))).toEqual({ kind: 'unwatch', to: at(2, 1) })
+    expect(act(at(1, 1), at(1, 1))).toEqual({ kind: 'unwatch', to: at(1, 0) })
+  })
+
+  it('treats a finished season and the next season at zero as the same place', () => {
+    expect(act(at(1, 3), at(2, 0))).toEqual({ kind: 'unwatch', to: at(1, 2) })
+    expect(act(at(2, 1), at(1, 3))).toEqual({ kind: 'watch', to: at(2, 1) })
+  })
+
+  it('watches the next episode, or every one up to a later episode', () => {
+    expect(act(at(1, 1), at(1, 0))).toEqual({ kind: 'watch', to: at(1, 1) })
+    expect(act(at(2, 2), at(1, 1))).toEqual({
+      kind: 'watch_through',
+      to: at(2, 2),
+      skipped: { first: at(1, 2), last: at(2, 1), count: 3 },
+    })
+  })
+
+  it('offers nothing for an episode that has not aired', () => {
+    expect(act(at(2, 3), at(2, 2))).toBeNull()
+    expect(act(at(2, 3), at(2, 2), '2026-11-05')).toEqual({ kind: 'watch', to: at(2, 3) })
+    expect(act(at(2, 4), at(2, 2), '2026-11-05')).toBeNull()
+  })
+
+  it('offers nothing outside the listed episodes or for a custom show', () => {
+    expect(act(at(3, 1), at(1, 0))).toBeNull()
+    expect(act(at(1, 0), at(1, 0))).toBeNull()
+    expect(episodeAction(at(1, 1), at(1, 0), tvShowOf({ details: {} }), TODAY)).toBeNull()
+  })
+})
+
+describe('isWatched', () => {
+  it('counts every episode up to the pointer, across seasons', () => {
+    expect(isWatched(at(1, 3), at(2, 0), [3, 4])).toBe(true)
+    expect(isWatched(at(2, 1), at(2, 0), [3, 4])).toBe(false)
+    expect(isWatched(at(1, 2), at(1, 2), [3, 4])).toBe(true)
+  })
+})
+
+describe('seasonEpisodes', () => {
+  const listed = (episode: number, name: string) => ({
+    episode,
+    name,
+    overview: null,
+    air_date: null,
+    runtime_minutes: null,
+  })
+
+  it('follows the counts, filling gaps and dropping episodes the counts lack', () => {
+    const episodes = seasonEpisodes(
+      2,
+      [1, 3],
+      [listed(1, 'One'), listed(3, 'Three'), listed(4, 'Four')],
+    )
+    expect(episodes.map((e) => [e.episode, e.name])).toEqual([
+      [1, 'One'],
+      [2, null],
+      [3, 'Three'],
+    ])
+  })
+
+  it('lists numbers alone before the listing loads, and nothing without counts', () => {
+    expect(seasonEpisodes(1, [2], undefined).map((e) => e.episode)).toEqual([1, 2])
+    expect(seasonEpisodes(1, null, [listed(1, 'One')])).toEqual([])
   })
 })

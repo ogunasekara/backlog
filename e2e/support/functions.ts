@@ -14,8 +14,10 @@ function json(route: Route, body: unknown) {
 }
 
 /**
- * Stands in for the `search` and `details` edge functions, which call TMDB, IGDB and
- * Google Books with real keys. `details` upserts the catalog row like the real one.
+ * Stands in for the `search`, `details` and `episodes` edge functions, which call TMDB,
+ * IGDB and Google Books with real keys. `details` upserts the catalog row like the real
+ * one. `episodes` lists five episodes in any season, named "Part 1.2" with the summary
+ * "Summary 1.2."
  */
 export async function mockMetadataFunctions(page: Page, results: SearchResult[]) {
   await page.route('**/functions/v1/search', (route) => json(route, { results }))
@@ -33,5 +35,17 @@ export async function mockMetadataFunctions(page: Page, results: SearchResult[])
       year: hit?.year ?? null,
     })
     return json(route, { media })
+  })
+  await page.route('**/functions/v1/episodes', (route) => {
+    if (route.request().method() === 'OPTIONS') return json(route, null)
+    const { season } = route.request().postDataJSON() as { season: number }
+    const episodes = [1, 2, 3, 4, 5].map((episode) => ({
+      episode,
+      name: `Part ${season}.${episode}`,
+      overview: `Summary ${season}.${episode}.`,
+      air_date: '2020-01-01',
+      runtime_minutes: 40,
+    }))
+    return json(route, { season, episodes })
   })
 }

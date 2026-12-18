@@ -3,7 +3,14 @@
  * Docs: https://developer.themoviedb.org/reference/intro/getting-started
  */
 import { fetchJson, toBlurb, yearFrom } from './http.ts'
-import type { NormalizedMedia, SearchResult, TvDetails, TvEpisodeRef } from './types.ts'
+import type {
+  NormalizedMedia,
+  SearchResult,
+  TvDetails,
+  TvEpisodeRef,
+  TvSeasonEpisode,
+  TvSeasonEpisodes,
+} from './types.ts'
 
 const API = 'https://api.themoviedb.org/3'
 const IMAGE_BASE = 'https://image.tmdb.org/t/p/w500'
@@ -37,6 +44,14 @@ type TmdbMovieDetail = TmdbMovieHit & { runtime?: number | null }
 type TmdbSeason = { season_number?: number; episode_count?: number }
 
 type TmdbEpisode = { season_number?: number; episode_number?: number; air_date?: string | null }
+
+type TmdbSeasonEpisode = TmdbEpisode & {
+  name?: string | null
+  overview?: string | null
+  runtime?: number | null
+}
+
+type TmdbSeasonDetail = { season_number?: number; episodes?: TmdbSeasonEpisode[] }
 
 type TmdbTvDetail = TmdbTvHit & {
   seasons?: TmdbSeason[]
@@ -161,6 +176,34 @@ export function normalizeTvDetail(detail: TmdbTvDetail): NormalizedMedia {
   }
 }
 
+/** TMDB fills in "Episode 9" until an episode has a real name; that adds nothing. */
+const PLACEHOLDER_NAME = /^episode \d+$/i
+
+function seasonEpisode(raw: TmdbSeasonEpisode): TvSeasonEpisode | null {
+  const episode = raw.episode_number
+  if (!Number.isInteger(episode) || episode! < 1) return null
+  const name = raw.name?.trim()
+  return {
+    episode: episode!,
+    name: name && !PLACEHOLDER_NAME.test(name) ? name : null,
+    overview: raw.overview?.trim() || null,
+    air_date: raw.air_date || null,
+    runtime_minutes: raw.runtime && raw.runtime > 0 ? raw.runtime : null,
+  }
+}
+
+/**
+ * One season's episodes, in episode order. Malformed episodes are dropped; the
+ * library's season counts, not this list, decide which episodes exist.
+ */
+export function normalizeTvSeason(detail: TmdbSeasonDetail, season: number): TvSeasonEpisodes {
+  const episodes = (detail.episodes ?? [])
+    .map(seasonEpisode)
+    .filter((episode): episode is TvSeasonEpisode => episode !== null)
+    .sort((a, b) => a.episode - b.episode)
+  return { season, episodes }
+}
+
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
@@ -221,5 +264,20 @@ export async function tvDetails(key: string, externalId: string): Promise<Normal
       url(`/tv/${encodeURIComponent(externalId)}?language=en-US`),
       init,
     ),
+  )
+}
+
+export async function tvSeason(
+  key: string,
+  externalId: string,
+  season: number,
+): Promise<TvSeasonEpisodes> {
+  const { url, init } = requestInit(key)
+  return normalizeTvSeason(
+    await fetchJson<TmdbSeasonDetail>(
+      url(`/tv/${encodeURIComponent(externalId)}/season/${season}?language=en-US`),
+      init,
+    ),
+    season,
   )
 }

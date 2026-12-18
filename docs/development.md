@@ -121,6 +121,9 @@ CI can't cover everything. Touch dragging, native Google sign-in and the install
 4. Set the position to one before the finale and tap **Watched episode**: "That was the last episode" appears. **Mark completed** fills in the finish date.
 5. The show's library row shows its episode, for example "S2 E8".
 6. For a show that's still airing, set the position to the latest aired episode. **Watched episode** goes away and the next air date shows (or "hasn't aired yet"), with no Completed prompt.
+7. The Up next card and the episode list show names. Summaries after your position are blurred until **Show summary**; watched ones aren't.
+8. On a phone, scroll past the episode list: nothing changes until you open an episode and tap its button. **Make this my last watched** and **Mark watched up to here** say what else they change, and **Undo** in the toast restores the position.
+9. Switch seasons with the arrows. A season with 4 or more watched episodes folds them into one row, which opens and closes again.
 
 ### Offline, install and settings
 

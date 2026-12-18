@@ -1,5 +1,12 @@
 import { supabase } from '@/lib/supabase'
-import type { CatalogSource, Media, MediaType, SearchResponse, SearchScope } from '@/lib/types'
+import type {
+  CatalogSource,
+  Media,
+  MediaType,
+  SearchResponse,
+  SearchScope,
+  TvSeasonEpisodes,
+} from '@/lib/types'
 
 /** Unwraps a FunctionsHttpError, whose body holds the message the function sent. */
 async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
@@ -34,4 +41,9 @@ export async function fetchMediaDetails(
 ): Promise<Media> {
   const { media } = await invoke<{ media: Media }>('details', { source, externalId, type })
   return media
+}
+
+/** One season of a TMDB show: names, summaries, air dates and runtimes. Nothing is saved. */
+export function fetchSeasonEpisodes(externalId: string, season: number): Promise<TvSeasonEpisodes> {
+  return invoke<TvSeasonEpisodes>('episodes', { externalId, season })
 }

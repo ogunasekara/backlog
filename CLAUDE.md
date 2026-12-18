@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Backlog is a personal tracker for movies, TV, books and games, restricted to an email allow-list. One React codebase ships as a PWA (Cloudflare Worker with static assets, although older docs say "Pages") and as a sideloaded Android APK (Capacitor). The backend is Supabase: Postgres with RLS, plus two edge functions.
+Backlog is a personal tracker for movies, TV, books and games, restricted to an email allow-list. One React codebase ships as a PWA (Cloudflare Worker with static assets, although older docs say "Pages") and as a sideloaded Android APK (Capacitor). The backend is Supabase: Postgres with RLS, plus three edge functions.
 
 v1 is complete. `docs/architecture.md` holds the scope, data model and core rules; update it when they change. `docs/decisions.md` records why the code is the way it is and the bugs behind non-obvious code, grouped by area, so check it before changing behaviour that looks odd and add to it when you make a choice like those. `docs/development.md` covers local setup, tests and the manual test list; `docs/self-hosting.md` covers hosted setup. `docs/archive/` is the v1 plan and build log, kept as history and no longer updated.
 
@@ -71,7 +71,7 @@ There are no offline writes. The UI disables write controls while offline, and m
 
 ### Edge functions
 
-`search` and `details` are thin Deno entrypoints that read `Deno.env` and pass keys into `supabase/functions/_shared`. The split matters: entrypoints are excluded from `tsc` and from unit tests (Deno globals, `npm:` specifiers), so check them by running `pnpm functions:serve`. `_shared` must stay free of Deno globals because it is typechecked and tested under Node, and its imports use explicit `.ts` extensions. Each source has a normalizer tested against `__fixtures__`. `search` fans out with per-source failures reported in `errors`, so one bad source never fails the request.
+`search`, `details` and `episodes` are thin Deno entrypoints that read `Deno.env` and pass keys into `supabase/functions/_shared`. The split matters: entrypoints are excluded from `tsc` and from unit tests (Deno globals, `npm:` specifiers), so check them by running `pnpm functions:serve`. `_shared` must stay free of Deno globals because it is typechecked and tested under Node, and its imports use explicit `.ts` extensions. Each source has a normalizer tested against `__fixtures__`. `search` fans out with per-source failures reported in `errors`, so one bad source never fails the request.
 
 ### Offline and platform differences
 

@@ -41,7 +41,8 @@ Backlog is a tracker for one person or a small group restricted to an email allo
 │ Supabase                                                       │
 │  Auth: Google ID token or redirect, email OTP, allow-list hook │
 │  Postgres + RLS: media, entries, allowed_emails                │
-│  Edge functions: search, details ──► TMDB / IGDB / Google Books │
+│  Edge functions: search, details, episodes ──► TMDB / IGDB /   │
+│                  Google Books                                  │
 └────────────────────────────────────────────────────────────────┘
 ```
 
@@ -57,7 +58,7 @@ src/
   components/ui/   shadcn/ui
 supabase/
   migrations/      SQL migrations
-  functions/       search/ and details/ entrypoints, _shared/ logic with tests and fixtures
+  functions/       search/, details/ and episodes/ entrypoints, _shared/ logic with tests and fixtures
   tests/           RLS tests against local Supabase
   templates/       the 6-digit code email template
 e2e/               Playwright tests
@@ -127,7 +128,7 @@ Constraints and triggers:
 
 ## Edge functions
 
-Both functions require a signed-in user's JWT. The API keys (`TMDB_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `GOOGLE_BOOKS_KEY`) live in Supabase secrets. Nothing is cached between calls.
+Every function requires a signed-in user's JWT. The API keys (`TMDB_KEY`, `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, `GOOGLE_BOOKS_KEY`) live in Supabase secrets. Nothing is cached between calls.
 
 **`search`** takes `{ type: 'movie' | 'tv' | 'book' | 'game' | 'all', query }` and returns normalized results:
 
@@ -147,9 +148,11 @@ type SearchResult = {
 
 **`details`** takes `{ source, externalId }` (plus `type` for TMDB, whose movie and TV endpoints differ). It fetches the full record, normalizes it, upserts the `media` row and returns it. The app calls it when you add an item, when you tap **Refresh metadata**, on each visit to an in-progress TV show, and from Up next for a show with nothing left to watch (at most every 12 hours), so season counts and air dates stay current.
 
+**`episodes`** takes `{ externalId, season }` for a TMDB show and returns that season's episodes: `{ season, episodes: [{ episode, name, overview, air_date, runtime_minutes }] }`. A name TMDB only fills in as "Episode 9" comes back as null. It saves nothing, so it needs no service role. The show page calls it for the season on screen and for the next episode's season.
+
 **IGDB** authenticates through a Twitch client-credentials token, fetched lazily, held in memory, and refreshed on expiry or after a 401 or 403.
 
-**Code layout.** `search/index.ts` and `details/index.ts` are thin Deno entrypoints that read `Deno.env` and pass keys into `_shared`. The entrypoints use Deno globals and `npm:` specifiers, so they're excluded from `tsc` and unit tests; check them with `pnpm functions:serve`. `_shared` must stay free of Deno globals, because it's typechecked and tested under Node, and its imports use explicit `.ts` extensions. Each source has a normalizer tested against saved responses in `_shared/__fixtures__`.
+**Code layout.** `search/index.ts`, `details/index.ts` and `episodes/index.ts` are thin Deno entrypoints that read `Deno.env` and pass keys into `_shared`. The entrypoints use Deno globals and `npm:` specifiers, so they're excluded from `tsc` and unit tests; check them with `pnpm functions:serve`. `_shared` must stay free of Deno globals, because it's typechecked and tested under Node, and its imports use explicit `.ts` extensions. Each source has a normalizer tested against saved responses in `_shared/__fixtures__`.
 
 ## Core rules
 
@@ -186,6 +189,8 @@ The pointer (`tv_season`, `tv_episode`) is the last episode watched, starting at
 - **Starting a show:** pressing Watched episode on a show that isn't Watching asks whether to move it to Watching. Declining holds for the rest of the visit.
 - **Invalid pointers** (after a refresh shrinks a season, say) are clamped when read and never written back.
 - **Set position** can jump to any listed episode, including unaired ones. Custom shows have no counts, so they just count up.
+- **The episode list** shows one season at a time, with names and summaries from the `episodes` function, and the next episode gets an Up next card. The saved season counts decide which episodes are listed; the fetched names only fill them in. Tapping an episode opens it and never changes anything by itself. Its button moves the pointer there: **Make this my last watched**, **Mark as not watched**, **Mark watched**, or **Mark watched up to here** (`episodeAction` in `src/lib/tv.ts`), and each shows a toast with **Undo**. Unaired episodes have no button. A season with 4 or more watched episodes folds them into one row.
+- **Spoilers:** the summary of any episode after the pointer is blurred and hidden from screen readers until **Show summary** is tapped, which holds for the rest of the visit.
 
 ### Book progress
 
@@ -215,7 +220,7 @@ Enter pages or percent. When the source gave a page count, each derives the othe
 
 ### Offline and caching
 
-- Only the library query is persisted to IndexedDB (`src/lib/query-client.ts`), and it's cleared on sign-out. Bump `CACHE_SCHEMA` whenever the cached shape changes.
+- Only the library query is persisted to IndexedDB (`src/lib/query-client.ts`), and it's cleared on sign-out. Episode listings aren't, so offline the list shows numbers only. Bump `CACHE_SCHEMA` whenever the cached shape changes.
 - The library query keeps `gcTime: Infinity`. A 30-day value overflows `setTimeout` and evicts the restored data immediately.
 - Online state starts from `navigator.onLine`, because TanStack otherwise assumes it's online at startup.
 - The web app registers a service worker (`vite-plugin-pwa`) and offers updates with a **Reload** toast rather than forcing them. The APK has no service worker.

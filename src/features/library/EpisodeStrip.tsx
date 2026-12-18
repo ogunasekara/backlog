@@ -8,11 +8,14 @@ export function EpisodeStrip({
   watched,
   total,
   available,
+  highlightNext = true,
 }: {
   watched: number
   total: number
   /** How many of the remaining episodes have aired; the others are drawn as outlines. */
   available: number
+  /** Draw the first unwatched cell as up next. Off for a season you aren't in yet. */
+  highlightNext?: boolean
 }) {
   const label = `${watched} of ${total} episodes watched`
   if (total > MAX_CELLS) {
@@ -33,7 +36,7 @@ export function EpisodeStrip({
           className={cn(
             'h-7 max-w-20 min-w-0 flex-1 rounded-sm md:h-10',
             i < watched && 'bg-foreground',
-            i === watched && available > 0 && 'bg-brand',
+            i === watched && available > 0 && (highlightNext ? 'bg-brand' : 'bg-border'),
             i > watched && i < watched + available && 'bg-border',
             i >= watched + available && i >= watched && 'border border-border',
           )}
