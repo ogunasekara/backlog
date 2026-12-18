@@ -23,7 +23,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "functions:serve": "supabase functions serve --env-file supabase/functions/.env",
-    "functions:deploy": "supabase functions deploy search details",
+    "functions:deploy": "supabase functions deploy search details episodes",
     "android:sync": "pnpm build && cap sync android",
     "android:open": "cap open android"
   },

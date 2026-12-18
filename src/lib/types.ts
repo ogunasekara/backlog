@@ -31,6 +31,19 @@ export type SourceError = { source: CatalogSource; type: MediaType; message: str
 
 export type SearchResponse = { results: SearchResult[]; errors?: SourceError[] }
 
+/** One episode from the `episodes` edge function. */
+export type TvSeasonEpisode = {
+  episode: number
+  /** Null when TMDB has no real name yet. */
+  name: string | null
+  overview: string | null
+  /** YYYY-MM-DD */
+  air_date: string | null
+  runtime_minutes: number | null
+}
+
+export type TvSeasonEpisodes = { season: number; episodes: TvSeasonEpisode[] }
+
 export type Media = {
   id: string
   type: MediaType

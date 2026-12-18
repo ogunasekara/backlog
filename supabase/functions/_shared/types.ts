@@ -30,6 +30,18 @@ export type TvDetails = {
   ended?: boolean
   episode_runtime_minutes?: number
 }
+/** One episode from a season listing, as returned by the `episodes` function. */
+export type TvSeasonEpisode = {
+  episode: number
+  /** Null when TMDB has no real name yet (it fills in "Episode 9"). */
+  name: string | null
+  overview: string | null
+  /** YYYY-MM-DD */
+  air_date: string | null
+  runtime_minutes: number | null
+}
+export type TvSeasonEpisodes = { season: number; episodes: TvSeasonEpisode[] }
+
 export type BookDetails = { page_count?: number; authors?: string[] }
 export type GameDetails = { platforms?: string[] }
 
