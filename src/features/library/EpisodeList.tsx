@@ -46,24 +46,34 @@ export function EpisodeList({ media, show, pointer, season, ...rest }: Props) {
 
   if (!counts || episodes.length === 0) return null
   const watched = episodes.filter(({ episode }) => isWatched({ season, episode }, pointer, counts))
-  const folded = watched.length >= FOLD_AT && !unfolded
+  const foldable = watched.length >= FOLD_AT
+  const folded = foldable && !unfolded
   const shown = folded ? episodes.slice(watched.length) : episodes
+
+  function toggleFold() {
+    // Folding hides an open watched episode, so it shouldn't come back open later.
+    if (!folded && open !== null && open <= watched.length) setOpen(null)
+    setUnfolded(folded)
+  }
 
   return (
     <div className="flex flex-col gap-1" aria-busy={isPending && media.source === 'tmdb'}>
       <h3 className="text-base font-bold">Episodes</h3>
       <ol className="-mx-2 flex flex-col gap-0.5">
-        {folded && (
+        {foldable && (
           <li>
             <button
               type="button"
-              aria-expanded={false}
-              onClick={() => setUnfolded(true)}
+              aria-expanded={!folded}
+              onClick={toggleFold}
               className="flex min-h-12 w-full items-center gap-3.5 rounded-lg px-2 text-left text-sm text-muted-foreground hover:bg-muted"
             >
               <Check aria-hidden className="ml-2 size-4" />
               <span className="flex-1">{watched.length} watched</span>
-              <ChevronDown aria-hidden className="size-4" />
+              <ChevronDown
+                aria-hidden
+                className={cn('size-4 transition-transform', !folded && 'rotate-180')}
+              />
             </button>
           </li>
         )}

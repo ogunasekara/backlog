@@ -459,8 +459,13 @@ describe('episode list', () => {
     const user = open(show({ status: 'in_progress', tv_season: 1, tv_episode: 4 }, [5, 3]))
     const fold = await screen.findByRole('button', { name: '4 watched' })
     expect(screen.queryByRole('button', { name: new RegExp(name(1, 1)) })).not.toBeInTheDocument()
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
     await user.click(fold)
     expect(row(name(1, 1))).toBeInTheDocument()
+
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    await user.click(fold)
+    expect(screen.queryByRole('button', { name: new RegExp(name(1, 1)) })).not.toBeInTheDocument()
   })
 
   it('switches seasons, fetching each one', async () => {
